@@ -152,3 +152,18 @@ export const syncFfpcLeague = createServerFn({ method: "POST" })
       ...(data.live === undefined ? {} : { live: data.live }),
     });
   });
+
+/** Refresh just future picks without downloading every roster again. */
+export const syncFfpcDraftPicks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: league } = await context.supabase.from("leagues").select("external_id,platform").eq("id", data.leagueId).eq("user_id", context.userId).maybeSingle();
+    if (!league?.external_id || league.platform !== "ffpc") throw new Error("FFPC league not found.");
+    const { ffpcToken } = await import("./fantasy/ffpc-sync.server");
+    const token = await ffpcToken(context.supabase, context.userId, league.external_id, { pinnedOnly: true });
+    if (!token) throw new Error("This league needs its own FFPC link.");
+    const { readFfpcFuturePicks } = await import("./fantasy/ffpc.server");
+    const { saveFfpcPicks } = await import("./fantasy/ffpc-picks.server");
+    return saveFfpcPicks(context.supabase, context.userId, data.leagueId, await readFfpcFuturePicks(league.external_id, token));
+  });

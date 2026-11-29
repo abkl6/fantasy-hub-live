@@ -3,7 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { buildAnalysis, type Alert, type MoveSuggestion } from "./analysis.server";
 import type { Slot } from "./engine";
-import { isMultiYear } from "./format";
 import { normalizeName } from "./names";
 import { buildWeekReview, inReviewWindow, latestFinalWeek, type WeekReview } from "./week-review.server";
 
@@ -241,7 +240,7 @@ export async function buildManagerHub(supabase: DB, opts: { userId?: string } = 
           leagueId: analysis.league.id,
           leagueName: analysis.league.name,
           platform: analysis.league.platform,
-          isDynasty: isMultiYear(analysis.format),
+          isDynasty: analysis.showPickValues,
           valuesPending: analysis.valuesPending,
           myTeamId: analysis.myTeam?.id ?? null,
           swing,

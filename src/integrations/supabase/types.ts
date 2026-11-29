@@ -2146,6 +2146,7 @@ export type Database = {
           round: number
           season: number
           slot: string
+          source: string
           team_id: string
           updated_at: string
           user_id: string
@@ -2159,6 +2160,7 @@ export type Database = {
           round: number
           season: number
           slot?: string
+          source?: string
           team_id: string
           updated_at?: string
           user_id: string
@@ -2172,6 +2174,7 @@ export type Database = {
           round?: number
           season?: number
           slot?: string
+          source?: string
           team_id?: string
           updated_at?: string
           user_id?: string

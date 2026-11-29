@@ -20,6 +20,10 @@ export const Route = createFileRoute("/_authenticated/manager-hub")({
     meta: [
       { title: "Manager Hub — Gridiron Edge" },
       { name: "description", content: "Your highest-impact moves, roster risks and player exposure across every fantasy league." },
+      { property: "og:title", content: "Manager Hub — Gridiron Edge" },
+      { property: "og:description", content: "Compare your fantasy leagues, roster values and highest-impact moves." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ManagerHub,

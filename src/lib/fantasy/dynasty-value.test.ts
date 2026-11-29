@@ -37,6 +37,19 @@ const book = {
 } as unknown as TradeValueBook;
 
 describe("leagueDynastyValues", () => {
+  it("compares exact player and pick totals, gaps and position values", () => {
+    const rows = leagueDynastyValues([
+      { id: "a", name: "Mine", isMine: true, players: [{ id: null, name: "QB", position: "QB", projSeason: 200 }, { id: null, name: "RB", position: "RB", projSeason: 100 }], picks: [{ kind: "pick", season: 2027, round: 1, slot: "mid", label: "2027 first", value: 4000 }] },
+      { id: "b", name: "Other", isMine: false, players: [{ id: null, name: "WR", position: "WR", projSeason: 200 }], picks: [] },
+    ], book);
+    expect(rows[0]?.total).toBe(6000);
+    expect(rows[0]?.playerValue).toBe(2000);
+    expect(rows[0]?.pickValue).toBe(4000);
+    expect(rows[0]?.positionValues).toEqual({ QB: 1000, RB: 1000 });
+    expect(rows[0]?.top[0]?.value).toBe(4000);
+    expect(rows[1]?.gapToFirst).toBe(5000);
+    expect(rows[1]?.rank).toBe(2);
+  });
   it("counts the players whose age we never learned", () => {
     const teams: DynastyTeamInput[] = [
       {

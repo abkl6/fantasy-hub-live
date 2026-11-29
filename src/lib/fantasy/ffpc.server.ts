@@ -559,7 +559,7 @@ function parseDraftBoard(html: string): FfpcDraftPick[] {
   return picks;
 }
 
-function parsePickPortfolio(html: string): FfpcFuturePick[] {
+export function parsePickPortfolio(html: string): FfpcFuturePick[] {
   const table = findTable(html, "year", "round") ?? findTable(html, "season", "round");
   if (!table) return [];
   const cYear = Math.max(0, columnIndex(table, "year", "season"));
@@ -619,6 +619,18 @@ export interface FfpcFetchOptions {
   shallow?: boolean;
   /** Week to read the scoreboard for; defaults to the league's current week. */
   week?: number;
+}
+
+/** Validate the saved league link before reading its optional pick portfolio. */
+export async function readFfpcFuturePicks(leagueId: string, ltuid: string): Promise<FfpcFuturePick[]> {
+  const html = await getPage("LeagueHome.aspx", ltuid, { leagueID: leagueId });
+  const { discoverLeagueId } = await import("./ffpc-parse");
+  if (discoverLeagueId(html) !== leagueId) throw new FfpcParseError("LeagueHome.aspx", "The saved link does not identify this league.");
+  try {
+    return parsePickPortfolio(await getPage("DraftPickPortfolio.aspx", ltuid, { leagueID: leagueId }));
+  } catch {
+    return [];
+  }
 }
 
 /** Reads a whole FFPC league. Throws FfpcParseError when a page can't be read. */

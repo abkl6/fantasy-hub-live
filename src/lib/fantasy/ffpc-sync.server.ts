@@ -357,29 +357,9 @@ export async function applyFfpcBundle(
       }
     }
 
-    // Dynasty pick portfolio, when the league has one.
-    if (bundle.futurePicks.length) {
-      const nameToId = new Map(
-        bundle.teams.map((t) => [t.name.toLowerCase(), teamByExternal.get(t.externalId) ?? null]),
-      );
-      const rows = bundle.futurePicks
-        .map((p) => ({
-          league_id: leagueId,
-          user_id: userId,
-          team_id: p.ownedByExternalId ? (teamByExternal.get(p.ownedByExternalId) ?? null) : null,
-          original_team_id: p.originalTeamName
-            ? (nameToId.get(p.originalTeamName.toLowerCase()) ?? null)
-            : null,
-          season: p.season,
-          round: p.round,
-          count: 1,
-        }))
-        .filter((r) => r.team_id);
-      if (rows.length) {
-        await supabase.from("team_draft_picks").delete().eq("league_id", leagueId);
-        await supabase.from("team_draft_picks").insert(rows as never);
-      }
-    }
+    // Defaults are explicitly marked as inferred; manual moves survive syncs.
+    const { saveFfpcPicks } = await import("./ffpc-picks.server");
+    await saveFfpcPicks(supabase, userId, leagueId, bundle.futurePicks);
 
     // Winning bids from the transaction log: the league's own market prices,
     // and the only way to know what rivals have left when FFPC doesn't publish

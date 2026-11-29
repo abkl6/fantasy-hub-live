@@ -43,6 +43,13 @@
       "when": 1795914883866,
       "tag": "0005_lock_retired_reference_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795916876072,
+      "tag": "0006_track_draft_pick_sources",
+      "breakpoints": true
     }
   ]
 }

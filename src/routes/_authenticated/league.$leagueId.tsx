@@ -31,6 +31,7 @@ import { toast } from "sonner";
 
 import { CacheStatus } from "@/components/CacheStatus";
 import { DraftPicksPanel } from "@/components/DraftPicksPanel";
+import { TeamValuesTable } from "@/components/TeamValuesTable";
 import { useCachedQuery } from "@/hooks/useCachedQuery";
 import type { TeamBadge as TeamBadgeValue } from "@/lib/fantasy/team-class";
 import { TeamBadge } from "@/components/TeamBadge";
@@ -120,6 +121,8 @@ export const Route = createFileRoute("/_authenticated/league/$leagueId")({
       },
       { property: "og:title", content: "League analyzer — Gridiron Edge" },
       { property: "og:description", content: "Championship odds and ranked moves for your fantasy team." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   // Notification deep links land here: ?tab=lineup&swap=Player&with=Replacement
@@ -725,6 +728,9 @@ function LeaguePage() {
               </div>
             </Section>
           )}
+
+          {data.showPickValues && <TeamValuesTable rows={data.teamValues ?? []} pending={data.valuesPending} inferred={data.pickOwnershipInferred ?? false} />}
+          {data.showPickValues && data.format === "best_ball" && <DraftPicksPanel leagueId={leagueId} />}
 
           <Section title="Position grades">
             <div className="space-y-3">

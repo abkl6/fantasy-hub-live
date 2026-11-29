@@ -315,6 +315,8 @@ export interface AnalysisPayload {
   mySurvival: SurvivalResult | null;
   /** Dynasty / keeper only: long-term value of my roster. */
   dynasty: DynastyRow[] | null;
+  teamValues: import("./dynasty-value").TeamDynastyValue[];
+  pickOwnershipInferred: boolean;
   /** True while the dynasty market is still being fetched after an import. */
   valuesPending: boolean;
   /** My team's badge and the trading posture that follows from it. */
@@ -435,19 +437,19 @@ export async function buildAnalysis(supabase: DB, leagueId: string): Promise<Ana
   const values = await loadTradeValues(supabase, leagueValueFormat(slots));
   const { data: pickRows } = await supabase
     .from("team_draft_picks")
-    .select("team_id, season, round, slot, count")
+    .select("team_id, original_team_id, season, round, slot, count, source")
     .eq("league_id", league.id);
   const pickAssets = new Map<string, TradeAsset[]>();
   for (const row of pickRows ?? []) {
     const slot = String(row.slot) as PickSlot;
     const list = pickAssets.get(row.team_id) ?? [];
-    for (let i = 0; i < Math.min(Number(row.count ?? 1), 4); i += 1) {
+    for (let i = 0; i < Math.min(Number(row.count ?? 1), 10); i += 1) {
       list.push({
         kind: "pick",
         season: row.season,
         round: row.round,
         slot,
-        label: pickLabel(row.season, row.round, slot),
+        label: pickLabel(row.season, row.round, slot) + (row.original_team_id && row.original_team_id !== row.team_id ? ` (via ${teams.find((t) => t.id === row.original_team_id)?.name ?? "another team"})` : ""),
         value: values.pick(row.season, row.round, slot),
       });
     }
@@ -487,7 +489,8 @@ export async function buildAnalysis(supabase: DB, leagueId: string): Promise<Ana
   }));
 
   // --- future value and age lanes, which drive who should buy and who sells -
-  const isDynastyLeague = isMultiYear(format);
+  const isDynastyLeague = showsPickValues(leagueType, variant) || isMultiYear(format);
+  let teamValues: import("./dynasty-value").TeamDynastyValue[] = [];
   const dynastyRankById = new Map<string, number>();
   const dynastyValueById = new Map<string, number>();
   const unknownAgeById = new Map<string, number>();
@@ -523,6 +526,7 @@ export async function buildAnalysis(supabase: DB, leagueId: string): Promise<Ana
       })),
       values,
     );
+    teamValues = rows;
     for (const row of rows) {
       dynastyRankById.set(row.teamId, row.rank);
       dynastyValueById.set(row.teamId, row.total);
@@ -819,6 +823,8 @@ export async function buildAnalysis(supabase: DB, leagueId: string): Promise<Ana
       ...formatMeta,
       mySurvival: null,
       dynasty: null,
+      teamValues,
+      pickOwnershipInferred: (pickRows ?? []).some((p) => p.source === "inferred"),
       myBadge: null,
       myStrategy: null,
       teamClass: "middle" as TeamClass,
@@ -1702,6 +1708,8 @@ export async function buildAnalysis(supabase: DB, leagueId: string): Promise<Ana
     ...formatMeta,
     mySurvival,
     dynasty,
+    teamValues,
+    pickOwnershipInferred: (pickRows ?? []).some((p) => p.source === "inferred"),
     myBadge,
     myStrategy,
     teamClass,

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { listDraftPicks, resetDraftPicks, setDraftPick } from "@/lib/picks.functions";
+import { syncFfpcDraftPicks } from "@/lib/ffpc.functions";
 
 const SLOTS = ["early", "mid", "late", "unknown"] as const;
 
@@ -21,6 +22,7 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
   const load = useServerFn(listDraftPicks);
   const reset = useServerFn(resetDraftPicks);
   const save = useServerFn(setDraftPick);
+  const sync = useServerFn(syncFfpcDraftPicks);
   const queryClient = useQueryClient();
 
   const [teamId, setTeamId] = useState<string>("");
@@ -28,6 +30,9 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
   const [round, setRound] = useState(1);
   const [slot, setSlot] = useState<(typeof SLOTS)[number]>("mid");
   const [count, setCount] = useState(1);
+  const [originalTeamId, setOriginalTeamId] = useState("");
+  const [selectedPick, setSelectedPick] = useState("");
+  const invalidate = () => { void queryClient.invalidateQueries(); };
 
   const picks = useQuery({
     queryKey: ["draft-picks", leagueId],
@@ -38,7 +43,7 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
     mutationFn: () => reset({ data: { leagueId } }),
     onSuccess: () => {
       toast.success("Every team now holds its own picks for the next three years.");
-      void queryClient.invalidateQueries({ queryKey: ["draft-picks", leagueId] });
+      invalidate();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not reset picks."),
   });
@@ -53,13 +58,20 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
           round,
           slot,
           count,
+          originalTeamId: originalTeamId || teamId,
         },
       }),
     onSuccess: () => {
       toast.success("Pick inventory updated.");
-      void queryClient.invalidateQueries({ queryKey: ["draft-picks", leagueId] });
+      invalidate();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save that pick."),
+  });
+
+  const syncing = useMutation({
+    mutationFn: () => sync({ data: { leagueId } }),
+    onSuccess: (result) => { toast.success(result.inferred ? "Editable default picks loaded; FFPC’s portfolio is unavailable." : "FFPC draft picks refreshed."); invalidate(); },
+    onError: () => toast.error("Could not refresh picks. Check this league’s saved FFPC link."),
   });
 
   const mine = (picks.data?.picks ?? []).filter((p) => p.isMine);
@@ -71,10 +83,10 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
         <div>
           <h2 className="font-display text-xl font-bold">Draft picks</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Who owns which future picks. Sleeper leagues update automatically, traded picks included. Trade suggestions use these to even out offers.
+            Future draft-pick ownership
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => resetting.mutate()} disabled={resetting.isPending}>
+        <Button size="sm" variant="outline" onClick={() => { if (window.confirm("Replace all draft picks with each team’s original picks? Manual trades will be removed.")) resetting.mutate(); }} disabled={resetting.isPending}>
           Reset to default
         </Button>
       </div>
@@ -85,6 +97,8 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
         </p>
       ) : (
         <>
+          {picks.data?.platform === "ffpc" && <Button className="mt-4" variant="outline" disabled={syncing.isPending} onClick={() => syncing.mutate()}>{syncing.isPending && <Loader2 className="size-4 animate-spin" />}Refresh FFPC picks</Button>}
+          {picks.data?.inferred && <p className="mt-3 text-sm text-muted-foreground">Default ownership · three rounds in each of the next three drafts. Trades are not verified by FFPC.</p>}
           {!picks.data?.picks.length && (
             <p className="mt-4 text-sm text-muted-foreground">
               No picks recorded yet. “Reset to default” gives every team its own picks for the next
@@ -111,8 +125,20 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
           )}
 
           <div className="mt-5 grid gap-3 sm:grid-cols-5">
+            <div className="sm:col-span-5">
+              <Label htmlFor="pick-holding">Pick to edit or move</Label>
+              <select id="pick-holding" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={selectedPick} onChange={(e) => {
+                setSelectedPick(e.target.value);
+                const p = picks.data?.picks.find((row) => row.id === e.target.value);
+                if (p) { setTeamId(p.teamId); setOriginalTeamId(p.originalTeamId ?? p.teamId); setSeason(p.season); setRound(p.round); setSlot(p.slot); setCount(p.count); }
+                else { setOriginalTeamId(""); }
+              }}>
+                <option value="">Add a pick</option>
+                {(picks.data?.picks ?? []).map((p) => <option key={p.id} value={p.id}>{p.label} · {p.originalTeamName ?? p.teamName} · held by {p.teamName}</option>)}
+              </select>
+            </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="pick-team">Team</Label>
+              <Label htmlFor="pick-team">Held by</Label>
               <select
                 id="pick-team"
                 className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
@@ -128,6 +154,7 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
                 ))}
               </select>
             </div>
+            <div className="sm:col-span-2"><Label htmlFor="pick-original">Original team</Label><select id="pick-original" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={originalTeamId || teamId} onChange={(e) => setOriginalTeamId(e.target.value)}><option value="">Select a team</option>{(picks.data?.teams ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
             <div>
               <Label htmlFor="pick-season">Year</Label>
               <select
@@ -177,9 +204,10 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
             <div className="mt-5">
               <p className="text-sm font-semibold">Around the league</p>
               <div className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
-                {others.slice(0, 30).map((p) => (
+                {others.map((p) => (
                   <p key={p.id}>
                     {p.teamName}: {p.label}
+                    {p.originalTeamId !== p.teamId && p.originalTeamName ? ` (via ${p.originalTeamName})` : ""}
                     {p.count > 1 ? ` ×${p.count}` : ""}
                   </p>
                 ))}

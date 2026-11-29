@@ -9,6 +9,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { leagueValueFormat, pickLabel, type PickSlot } from "@/lib/fantasy/trade-value";
 import { loadSlotPlan } from "@/lib/fantasy/slots.server";
+import { loadTradeValues } from "@/lib/fantasy/trade-value";
 
 export interface TeamPickRow {
   id: string;
@@ -32,7 +33,7 @@ export const listDraftPicks = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [{ data: league }, { data: teams }, { data: picks }] = await Promise.all([
-      context.supabase.from("leagues").select("id, season, roster_slots").eq("id", data.leagueId).maybeSingle(),
+      context.supabase.from("leagues").select("id, season, roster_slots, platform").eq("id", data.leagueId).eq("user_id", context.userId).maybeSingle(),
       context.supabase.from("teams").select("id, name, is_mine").eq("league_id", data.leagueId).order("name"),
       context.supabase.from("team_draft_picks").select("*").eq("league_id", data.leagueId),
     ]);
@@ -44,15 +45,10 @@ export const listDraftPicks = createServerFn({ method: "POST" })
       .from("pick_values")
       .select("season, round, slot, value")
       .eq("format", format);
-    const valueOf = (season: number, round: number, slot: string) =>
-      Number(
-        (pickValues ?? []).find((v) => v.season === season && v.round === round && v.slot === slot)?.value ??
-          (pickValues ?? []).find((v) => v.season === season && v.round === round)?.value ??
-          0,
-      );
+    const book = await loadTradeValues(context.supabase, format);
 
     const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]));
-    const rows: TeamPickRow[] = (picks ?? []).map((p) => ({
+    const rows: TeamPickRow[] = (picks ?? []).filter((p) => p.count > 0).map((p) => ({
       id: p.id,
       teamId: p.team_id,
       teamName: teamName.get(p.team_id) ?? "Unknown team",
@@ -64,13 +60,15 @@ export const listDraftPicks = createServerFn({ method: "POST" })
       originalTeamId: p.original_team_id,
       originalTeamName: p.original_team_id ? (teamName.get(p.original_team_id) ?? null) : null,
       label: pickLabel(p.season, p.round, String(p.slot) as PickSlot),
-      value: valueOf(p.season, p.round, String(p.slot)),
+      value: book.pick(p.season, p.round, String(p.slot) as PickSlot),
     }));
 
     rows.sort((a, b) => a.season - b.season || a.round - b.round || a.teamName.localeCompare(b.teamName));
 
     return {
       format,
+      platform: league.platform,
+      inferred: (picks ?? []).some((p) => p.source === "inferred"),
       seasons: [league.season + 1, league.season + 2, league.season + 3],
       teams: (teams ?? []).map((t) => ({ id: t.id, name: t.name, isMine: t.is_mine })),
       picks: rows,
@@ -87,6 +85,7 @@ export const resetDraftPicks = createServerFn({ method: "POST" })
       .from("leagues")
       .select("id, season")
       .eq("id", data.leagueId)
+      .eq("user_id", context.userId)
       .maybeSingle();
     if (!league) throw new Error("League not found.");
     const { data: teams } = await context.supabase.from("teams").select("id").eq("league_id", data.leagueId);
@@ -105,6 +104,7 @@ export const resetDraftPicks = createServerFn({ method: "POST" })
           round: i + 1,
           slot: "mid",
           count: 1,
+          source: "user",
         })),
       ),
     );
@@ -112,6 +112,8 @@ export const resetDraftPicks = createServerFn({ method: "POST" })
       const { error } = await context.supabase.from("team_draft_picks").insert(rows as never);
       if (error) throw new Error(error.message);
     }
+    const { clearCache } = await import("./fantasy/cache.server");
+    await clearCache(context.supabase, context.userId, data.leagueId);
     return { inserted: rows.length };
   });
 
@@ -133,28 +135,27 @@ export const setDraftPick = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const original = data.originalTeamId ?? data.teamId;
+    const { data: league } = await context.supabase.from("leagues").select("id").eq("id", data.leagueId).eq("user_id", context.userId).maybeSingle();
+    const { data: teams } = await context.supabase.from("teams").select("id").eq("league_id", data.leagueId).in("id", [data.teamId, original]);
+    if (!league || !teams?.some((t) => t.id === data.teamId) || !teams.some((t) => t.id === original)) throw new Error("Team not found in your league.");
 
     const { data: existing } = await context.supabase
       .from("team_draft_picks")
       .select("id")
       .eq("league_id", data.leagueId)
-      .eq("team_id", data.teamId)
       .eq("season", data.season)
       .eq("round", data.round)
       .eq("original_team_id", original)
       .maybeSingle();
 
-    if (data.count === 0) {
-      if (existing) await context.supabase.from("team_draft_picks").delete().eq("id", existing.id);
-      return { ok: true };
-    }
-
     if (existing) {
       const { error } = await context.supabase
         .from("team_draft_picks")
-        .update({ count: data.count, slot: data.slot })
+        .update({ team_id: data.teamId, count: data.count, slot: data.slot, source: "user" })
         .eq("id", existing.id);
       if (error) throw new Error(error.message);
+      const { clearCache } = await import("./fantasy/cache.server");
+      await clearCache(context.supabase, context.userId, data.leagueId);
       return { ok: true };
     }
 
@@ -167,7 +168,10 @@ export const setDraftPick = createServerFn({ method: "POST" })
       round: data.round,
       slot: data.slot,
       count: data.count,
+      source: "user",
     } as never);
     if (error) throw new Error(error.message);
+    const { clearCache } = await import("./fantasy/cache.server");
+    await clearCache(context.supabase, context.userId, data.leagueId);
     return { ok: true };
   });
