@@ -33,7 +33,7 @@ export const listDraftPicks = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [{ data: league }, { data: teams }, { data: picks }] = await Promise.all([
-      context.supabase.from("leagues").select("id, season, roster_slots, platform").eq("id", data.leagueId).eq("user_id", context.userId).maybeSingle(),
+      context.supabase.from("leagues").select("id, season, roster_slots, platform, ffpc_picks_checked_at, ffpc_picks_status, ffpc_picks_unmatched").eq("id", data.leagueId).eq("user_id", context.userId).maybeSingle(),
       context.supabase.from("teams").select("id, name, is_mine").eq("league_id", data.leagueId).order("name"),
       context.supabase.from("team_draft_picks").select("*").eq("league_id", data.leagueId),
     ]);
@@ -69,6 +69,9 @@ export const listDraftPicks = createServerFn({ method: "POST" })
       format,
       platform: league.platform,
       inferred: (picks ?? []).some((p) => p.source === "inferred"),
+      ffpcStatus: league.ffpc_picks_status,
+      ffpcCheckedAt: league.ffpc_picks_checked_at,
+      ffpcUnmatched: league.ffpc_picks_unmatched ?? 0,
       seasons: [league.season + 1, league.season + 2, league.season + 3],
       teams: (teams ?? []).map((t) => ({ id: t.id, name: t.name, isMine: t.is_mine })),
       picks: rows,

@@ -144,6 +144,8 @@ export interface FfpcFuturePick {
   round: number;
   originalTeamName: string | null;
   ownedByExternalId: string | null;
+  /** Owner's team name as shown, used when the cell has no team link. */
+  ownerName?: string | null;
 }
 
 export interface FfpcScoreboardTeam {
@@ -578,6 +580,7 @@ export function parsePickPortfolio(html: string): FfpcFuturePick[] {
       round,
       originalTeamName: cFrom >= 0 ? (row[cFrom] ?? null) : null,
       ownedByExternalId: cOwner >= 0 ? idFromLinks(raw[cOwner] ?? "", "viewingTeam", "teamID") : null,
+      ownerName: cOwner >= 0 ? (row[cOwner] ?? "").trim() || null : null,
     });
   }
   return out;

@@ -27,7 +27,8 @@ export function ffpcPickHoldings(opts: {
   const byName = new Map(opts.teams.map((t) => [normalizeName(t.name), t.id]));
   const detected: PickHolding[] = [];
   for (const p of opts.imported) {
-    const owner = p.ownedByExternalId ? byExternal.get(p.ownedByExternalId) : undefined;
+    const owner = (p.ownedByExternalId ? byExternal.get(p.ownedByExternalId) : undefined)
+      ?? (p.ownerName ? byName.get(normalizeName(p.ownerName)) : undefined);
     const original = p.originalTeamName ? byName.get(normalizeName(p.originalTeamName)) : undefined;
     if (!owner || !original) continue;
     detected.push({ team_id: owner, original_team_id: original, season: p.season, round: p.round, slot: "mid", count: 1, source: "detected" });
@@ -47,4 +48,29 @@ export function ffpcPickHoldings(opts: {
     result.set(holdingKey(p), { ...p, ...(old?.id ? { id: old.id } : {}), slot: old?.slot ?? p.slot });
   }
   return [...result.values()];
+}
+/**
+ * Full reconciliation for one FFPC refresh. A portfolio is "complete" when
+ * every team appears as an original owner; only then are the inferred
+ * defaults it doesn't list removed. User rows are never touched.
+ */
+export function ffpcPickSync(opts: Parameters<typeof ffpcPickHoldings>[0]) {
+  const rows = ffpcPickHoldings(opts);
+  const byExternal = new Map(opts.teams.map((t) => [t.external_id, t.id]));
+  const byName = new Map(opts.teams.map((t) => [normalizeName(t.name), t.id]));
+  const keys = new Set<string>();
+  let unmatched = 0;
+  for (const p of opts.imported) {
+    const owner = (p.ownedByExternalId ? byExternal.get(p.ownedByExternalId) : undefined) ?? (p.ownerName ? byName.get(normalizeName(p.ownerName)) : undefined);
+    const original = p.originalTeamName ? byName.get(normalizeName(p.originalTeamName)) : undefined;
+    if (!owner || !original) { unmatched++; continue; }
+    keys.add(`${p.season}|${p.round}|${original}`);
+  }
+  const originals = new Set([...keys].map((k) => k.split("|")[2]));
+  const complete = opts.teams.length > 0 && opts.teams.every((t) => originals.has(t.id));
+  const remove = complete
+    ? opts.existing.filter((p) => p.source === "inferred" && p.id && !keys.has(holdingKey(p))).map((p) => p.id!)
+    : [];
+  const status: "ok" | "partial" | "unavailable" = complete ? "ok" : opts.imported.length ? "partial" : "unavailable";
+  return { rows, remove, unmatched, status };
 }

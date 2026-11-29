@@ -1,0 +1,1 @@
+ALTER TABLE public.leagues ADD COLUMN IF NOT EXISTS ffpc_picks_checked_at timestamptz, ADD COLUMN IF NOT EXISTS ffpc_picks_status text, ADD COLUMN IF NOT EXISTS ffpc_picks_unmatched integer NOT NULL DEFAULT 0;

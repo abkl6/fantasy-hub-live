@@ -638,6 +638,9 @@ export type Database = {
           eligible_positions: Json
           external_id: string | null
           faab_budget: number
+          ffpc_picks_checked_at: string | null
+          ffpc_picks_status: string | null
+          ffpc_picks_unmatched: number
           format: string
           id: string
           last_confirmed_at: string | null
@@ -689,6 +692,9 @@ export type Database = {
           eligible_positions?: Json
           external_id?: string | null
           faab_budget?: number
+          ffpc_picks_checked_at?: string | null
+          ffpc_picks_status?: string | null
+          ffpc_picks_unmatched?: number
           format?: string
           id?: string
           last_confirmed_at?: string | null
@@ -740,6 +746,9 @@ export type Database = {
           eligible_positions?: Json
           external_id?: string | null
           faab_budget?: number
+          ffpc_picks_checked_at?: string | null
+          ffpc_picks_status?: string | null
+          ffpc_picks_unmatched?: number
           format?: string
           id?: string
           last_confirmed_at?: string | null

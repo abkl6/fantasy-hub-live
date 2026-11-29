@@ -22,3 +22,4 @@
 - Dynasty player and pick values are KTC values as listed; `fallbackValue` (projection-based) and the nearest-season pick decay apply only when KTC has no entry. No app-built age curves or trajectories — the user chose market values over model forecasts.
 - Team comparisons reuse leagueDynastyValues totals, position splits and top assets in the analysis payload so every comparison uses the same market calculations.
 - FFPC pick ownership reconciles by season, round and original team; inferred defaults are labelled and user changes (including zero-count removals) survive syncs to prevent invented or reverted trades.
+- FFPC default (inferred) picks are removed only when a complete FFPC portfolio lists every team as an original owner — partial answers must never shrink a league's pick inventory.

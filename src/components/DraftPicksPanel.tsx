@@ -70,7 +70,7 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
 
   const syncing = useMutation({
     mutationFn: () => sync({ data: { leagueId } }),
-    onSuccess: (result) => { toast.success(result.inferred ? "Editable default picks loaded; FFPC’s portfolio is unavailable." : "FFPC draft picks refreshed."); invalidate(); },
+    onSuccess: (result) => { toast.success(result.status === "ok" ? "Traded picks imported from FFPC." : result.inferred ? "FFPC’s pick page is still unavailable; default picks kept." : "FFPC draft picks refreshed."); invalidate(); },
     onError: () => toast.error("Could not refresh picks. Check this league’s saved FFPC link."),
   });
 
@@ -98,6 +98,8 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
       ) : (
         <>
           {picks.data?.platform === "ffpc" && <Button className="mt-4" variant="outline" disabled={syncing.isPending} onClick={() => syncing.mutate()}>{syncing.isPending && <Loader2 className="size-4 animate-spin" />}Refresh FFPC picks</Button>}
+          {picks.data?.ffpcStatus === "ok" && <p className="mt-3 text-sm text-muted-foreground">Imported from FFPC{picks.data.ffpcCheckedAt ? ` · updated ${new Date(picks.data.ffpcCheckedAt).toLocaleDateString()}` : ""}</p>}
+          {!!picks.data?.ffpcUnmatched && <p className="mt-1 text-sm text-muted-foreground">{picks.data.ffpcUnmatched} FFPC pick{picks.data.ffpcUnmatched === 1 ? "" : "s"} couldn’t be matched to a team.</p>}
           {picks.data?.inferred && <p className="mt-3 text-sm text-muted-foreground">Default ownership · three rounds in each of the next three drafts. Trades are not verified by FFPC.</p>}
           {!picks.data?.picks.length && (
             <p className="mt-4 text-sm text-muted-foreground">
