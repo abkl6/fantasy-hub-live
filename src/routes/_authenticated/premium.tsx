@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { usePremium } from "@/hooks/usePremium";
 import { FREE_FEATURES, PREMIUM_FEATURES, STRIPE_CHECKOUT_ENABLED } from "@/lib/entitlements";
 
-const TITLE = "Premium — season odds, trade finder and value trajectories";
+const TITLE = "Premium — season odds, trade finder and dynasty values";
 const DESCRIPTION =
-  "Free covers every league, live scoring and weekly lineup and waiver advice. Premium adds season simulation odds, the Season tab, Trade Finder, buy and sell targets, value trajectories and the weekly recap.";
+  "Free covers every league, live scoring and weekly lineup and waiver advice. Premium adds season simulation odds, the Season tab, Trade Finder, buy and sell targets and the weekly recap.";
 
 export const Route = createFileRoute("/_authenticated/premium")({
   head: () => ({

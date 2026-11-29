@@ -1,6 +1,5 @@
 /** Client-safe shapes for the Trade Finder. */
 
-import type { Trajectory } from "./age-curve";
 import type { RecommendationImpact, TeamClass } from "./impact";
 
 export interface TradeFinderAsset {
@@ -9,7 +8,6 @@ export interface TradeFinderAsset {
   proj: number;
   value: number;
   /** Dynasty, keeper and empire leagues only. */
-  trajectory?: Trajectory | null;
 }
 
 export interface TradeFinderIdea {

@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
 import { buildAnalysis, type Alert, type MoveSuggestion } from "./analysis.server";
-import type { Trajectory as PlayerTrajectory } from "./age-curve";
 import type { Slot } from "./engine";
 import { isMultiYear } from "./format";
 import { normalizeName } from "./names";
@@ -42,8 +41,6 @@ export interface ManagerHubPayload {
     share: number;
     /** True when he carries more than 15% of my week. */
     concentrated: boolean;
-    /** Value trajectory from any dynasty, keeper or empire league I own him in. */
-    trajectory: PlayerTrajectory | null;
     /** How many of my best ball entries hold him. */
     entries: number;
     /** How many best ball entries I have in total. */
@@ -146,10 +143,8 @@ export async function buildManagerHub(supabase: DB, opts: { userId?: string } = 
         (s) => s.name !== "Empty" && normalizeName(s.name) === normalizeName(player.name),
       );
       const points = starting ? player.proj : 0;
-      const trajectory = (player as { trajectory?: PlayerTrajectory | null }).trajectory ?? null;
       const current = exposureMap.get(key);
       if (current) {
-        if (!current.trajectory && trajectory) current.trajectory = trajectory;
         current.leagues += 1;
         current.leagueNames.push(analysis.league.name);
         current.projPoints += points;
@@ -166,7 +161,6 @@ export async function buildManagerHub(supabase: DB, opts: { userId?: string } = 
           projPoints: points,
           share: 0,
           concentrated: false,
-          trajectory,
           entries: 0,
           totalEntries: 0,
           entryShare: 0,
@@ -197,7 +191,6 @@ export async function buildManagerHub(supabase: DB, opts: { userId?: string } = 
         projPoints: 0,
         share: 0,
         concentrated: false,
-        trajectory: null,
         entries: row.entries,
         totalEntries: bestball.totalEntries,
         entryShare: 0,

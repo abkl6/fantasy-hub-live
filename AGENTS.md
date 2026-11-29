@@ -17,3 +17,6 @@
 - Queue background work only through the `enqueue_compute_jobs` function — members cannot insert into compute_jobs, and it skips jobs already waiting.
 - Cross-league builders (This Week, waivers hub, strip, lineup check, hub, Game Day) take an explicit `userId` and filter leagues by it — the worker's client and admins can read every member's leagues.
 - Slow external refreshes (Sleeper sync) never block a page load; the page asks for them separately after it renders.
+
+## Dynasty values
+- Dynasty player and pick values are KTC values as listed; `fallbackValue` (projection-based) and the nearest-season pick decay apply only when KTC has no entry. No app-built age curves or trajectories — the user chose market values over model forecasts.

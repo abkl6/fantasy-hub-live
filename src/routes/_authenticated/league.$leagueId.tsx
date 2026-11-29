@@ -37,8 +37,6 @@ import { TeamBadge } from "@/components/TeamBadge";
 import { TradeBuilder } from "@/components/TradeBuilder";
 import { PremiumGate, PremiumNote } from "@/components/PremiumGate";
 import { usePremium } from "@/hooks/usePremium";
-import { TrajectoryChip } from "@/components/TrajectoryChip";
-import type { Trajectory as PlayerTrajectory } from "@/lib/fantasy/age-curve";
 import { GameDayBoard } from "@/components/GameDayBoard";
 import { OddsChart, type OddsChartSeries } from "@/components/OddsChart";
 import { withCurrentWeek, type OddsPoint } from "@/lib/fantasy/odds-history";
@@ -690,7 +688,7 @@ function LeaguePage() {
             <Section title="Long-term value">
               <div className="rounded-xl bg-card p-5">
                 <p className="text-xs text-muted-foreground">
-                  Age curve and future value for everyone on your roster.
+                  KTC value for everyone on your roster.
                 </p>
                 {data.dynasty.filter((r) => r.ageSource === "unknown").length > 0 && (
                   <p className="mt-2 text-xs text-muted-foreground">
@@ -701,25 +699,6 @@ function LeaguePage() {
                     </Link>
                     .
                   </p>
-                )}
-                {data.dynastyOutlook && (
-                  <div className="mt-3 rounded-lg bg-secondary p-3 text-xs">
-                    <p>
-                      <span className="stat-num text-foreground">
-                        {Math.round(data.dynastyOutlook.pastPeakShare * 100)}%
-                      </span>{" "}
-                      of your value is in players at or past their position peak ·{" "}
-                      {data.dynastyOutlook.contentionWindow}
-                    </p>
-                    {data.dynastyOutlook.sellSoon.length > 0 && (
-                      <p className="mt-1 text-muted-foreground">
-                        Sell soon:{" "}
-                        {data.dynastyOutlook.sellSoon
-                          .map((s) => `${s.name} (${Math.round(s.change1 * 100)}% in a year)`)
-                          .join(", ")}
-                      </p>
-                    )}
-                  </div>
                 )}
                 <ul className="mt-3 space-y-1">
                   {data.dynasty.map((row) => (
@@ -733,12 +712,12 @@ function LeaguePage() {
                         <span className="text-xs text-muted-foreground">
                           {row.age ? `${row.age} yrs` : "age unknown"}
                         </span>
-                        <TrajectoryChip trajectory={row.trajectory} playerName={row.name} />
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Future <span className="stat-num text-foreground">{row.longTermValue}</span>{" "}
-                        · Overall{" "}
-                        <span className="stat-num text-foreground">{row.blendedValue}</span>
+                        KTC{" "}
+                        <span className="stat-num text-foreground">
+                          {(row.ktcValue ?? 0).toLocaleString()}
+                        </span>
                       </span>
                     </li>
                   ))}
@@ -840,7 +819,7 @@ function PlayerList({
 }: {
   title: string;
   slotLabels?: Record<string, string>;
-  players: { name: string; position: string; slot?: string; proj: number; status?: string; nflTeam?: string | null; byeWeek?: number | null; trajectory?: PlayerTrajectory | null }[];
+  players: { name: string; position: string; slot?: string; proj: number; status?: string; nflTeam?: string | null; byeWeek?: number | null }[];
 }) {
   return (
     <section className="rounded-xl bg-card p-5">
@@ -864,7 +843,6 @@ function PlayerList({
                 </Badge>
               )}
               {p.nflTeam && <span className="text-xs text-muted-foreground">{p.nflTeam}</span>}
-              <TrajectoryChip trajectory={p.trajectory} playerName={p.name} />
             </span>
             <span className="stat-num">{p.proj.toFixed(1)}</span>
           </li>

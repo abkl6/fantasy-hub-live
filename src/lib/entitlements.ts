@@ -39,7 +39,7 @@ export const PREMIUM_FEATURES = [
   "The Season tab with projected seeds and playoff paths",
   "Trade Finder across every rival roster",
   "Buy and sell targets",
-  "Value trajectories for every player",
+  "KTC dynasty values for every player",
   "The weekly recap and grading",
   "Fragility score for your roster",
   "Championship-week mode",

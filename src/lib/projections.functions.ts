@@ -10,7 +10,6 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeName, playerIndex } from "@/lib/fantasy/names";
-import { tierFromRank, trajectoryFor, type Trajectory } from "@/lib/fantasy/age-curve";
 import { loadTradeValues } from "@/lib/fantasy/trade-value";
 
 export interface BaselineRow {
@@ -32,8 +31,6 @@ export interface BaselineRow {
   userSeason: number | null;
   /** Which set the shown base number came from. */
   basis: "app" | "user";
-  /** Dynasty market trajectory; null when the market knows no age. */
-  trajectory: Trajectory | null;
 }
 
 async function callerIsAdmin(context: { supabase: { rpc: Function }; userId: string }) {
@@ -137,34 +134,10 @@ export const listProjections = createServerFn({ method: "POST" })
           userWeek: file ? file.season / (file.weeks > 0 ? file.weeks : 17) : null,
           userSeason: file ? file.season : null,
           basis: up ? ("user" as const) : ("app" as const),
-          trajectory: null as Trajectory | null,
         };
       })
       .sort((a, b) => (useUpload ? b.baseSeason - a.baseSeason : 0))
       .slice(0, data.limit ?? 100);
-
-    // Market value trajectory for the rows we are about to show.
-    const { loadAgeCurves } = await import("@/lib/fantasy/age-curve.server");
-    const { loadSituationBook } = await import("@/lib/fantasy/situation.server");
-    const [values, curves, situations] = await Promise.all([
-      loadTradeValues(context.supabase, "sf"),
-      loadAgeCurves(context.supabase, "sf"),
-      loadSituationBook(context.supabase, { season, throughWeek: 18 }),
-    ]);
-    for (const row of rows) {
-      const age = values.age(row.id, row.name, row.position);
-      const value = values.market(row.id, row.name, row.position);
-      if (age == null || !value) continue;
-      row.trajectory = trajectoryFor({
-        position: row.position,
-        age,
-        value,
-        tier: tierFromRank(values.positionRank(row.id, row.name, row.position), 12, row.position),
-        curve: curves.curve(row.position),
-        declineCurve: curves.declineCurve(row.position),
-        situation: situations.features(row.id, row.name),
-      });
-    }
 
     return {
       rows,
