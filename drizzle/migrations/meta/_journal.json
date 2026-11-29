@@ -36,6 +36,13 @@
       "when": 1795914792074,
       "tag": "0004_tighten_implied_totals_read",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795914883866,
+      "tag": "0005_lock_retired_reference_tables",
+      "breakpoints": true
     }
   ]
 }
