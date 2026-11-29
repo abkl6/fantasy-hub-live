@@ -71,7 +71,7 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
         <div>
           <h2 className="font-display text-xl font-bold">Draft picks</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Who owns which future picks. Trade suggestions use these to even out offers.
+            Who owns which future picks. Sleeper leagues update automatically, traded picks included. Trade suggestions use these to even out offers.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => resetting.mutate()} disabled={resetting.isPending}>
@@ -99,6 +99,9 @@ export function DraftPicksPanel({ leagueId }: { leagueId: string }) {
                 {mine.map((p) => (
                   <Badge key={p.id} variant="secondary">
                     {p.label}
+                    {p.originalTeamId && p.originalTeamId !== p.teamId && p.originalTeamName
+                      ? ` (via ${p.originalTeamName})`
+                      : ""}
                     {p.count > 1 ? ` ×${p.count}` : ""}
                     {p.value ? ` · ${p.value.toLocaleString()}` : ""}
                   </Badge>

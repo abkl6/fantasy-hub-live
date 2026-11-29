@@ -183,6 +183,9 @@ export async function refreshSleeperLeague(
     }
   }
 
+  // Future draft picks straight from Sleeper, so traded picks stay current.
+  await syncSleeperPicks(supabase, userId, league.id, league.external_id, bundle.league).catch(() => {});
+
   const { syncLeagueRosters } = await import("./rosters.server");
   await syncLeagueRosters(supabase, userId, league.id);
 
@@ -194,4 +197,52 @@ export async function refreshSleeperLeague(
 
   return { refreshed: true };
 
+}
+
+async function syncSleeperPicks(
+  supabase: DB,
+  userId: string,
+  leagueId: string,
+  externalId: string,
+  sleeperLeague: unknown,
+) {
+  const lg = sleeperLeague as { season?: string; status?: string; settings?: { draft_rounds?: number } };
+  const res = await fetch(`https://api.sleeper.app/v1/league/${externalId}/traded_picks`);
+  if (!res.ok) return;
+  const traded = (await res.json()) as import("./sleeper-picks").SleeperTradedPick[];
+  const { buildSleeperPickOwnership } = await import("./sleeper-picks");
+  const { data: teams } = await supabase.from("teams").select("id, external_id").eq("league_id", leagueId);
+  const teamByRoster = new Map((teams ?? []).map((t) => [Number(t.external_id), t.id]));
+  const season = Number(lg.season ?? new Date().getUTCFullYear());
+  const picks = buildSleeperPickOwnership({
+    rosterIds: [...teamByRoster.keys()].filter((n) => Number.isFinite(n)),
+    firstSeason: lg.status === "pre_draft" ? season : season + 1,
+    rounds: Math.min(Math.max(Number(lg.settings?.draft_rounds ?? 4), 1), 7),
+    traded: Array.isArray(traded) ? traded : [],
+  });
+  const { data: existing } = await supabase
+    .from("team_draft_picks")
+    .select("season, round, original_team_id, slot")
+    .eq("league_id", leagueId);
+  const slotFor = new Map((existing ?? []).map((e) => [`${e.season}|${e.round}|${e.original_team_id}`, e.slot]));
+  const rows = picks
+    .map((p) => {
+      const teamId = teamByRoster.get(p.ownerRosterId);
+      const originalId = teamByRoster.get(p.originalRosterId);
+      if (!teamId || !originalId) return null;
+      return {
+        user_id: userId,
+        league_id: leagueId,
+        team_id: teamId,
+        original_team_id: originalId,
+        season: p.season,
+        round: p.round,
+        slot: slotFor.get(`${p.season}|${p.round}|${originalId}`) ?? "mid",
+        count: 1,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+  if (!rows.length) return;
+  await supabase.from("team_draft_picks").delete().eq("league_id", leagueId);
+  await supabase.from("team_draft_picks").insert(rows as never);
 }
