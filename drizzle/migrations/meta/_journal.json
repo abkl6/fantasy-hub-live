@@ -29,6 +29,13 @@
       "when": 1795914667576,
       "tag": "0003_retire_value_trajectories",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795914792074,
+      "tag": "0004_tighten_implied_totals_read",
+      "breakpoints": true
     }
   ]
 }

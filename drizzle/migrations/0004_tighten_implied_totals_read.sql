@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS "Implied totals readable by members" ON public.team_implied_totals;
+CREATE POLICY "Implied totals readable by signed-in members" ON public.team_implied_totals FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
